@@ -1,16 +1,18 @@
 using System;
 using System.Linq;
 using System.IO;
+using System.IO.Enumeration;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Events;
-using UnityEngine.UI;
+using UnityEngine.Networking;
 
 namespace UXF.UI
 {
     public class ExperimentProfileSelector : MonoBehaviour
     {
+        /// <summary>The profile filename index added to Android builds.</summary>
+        public const string PackagedProfilesIndex = "uxf/profile-index.json";
         
         public FormElement dropdown;
         UIController uiController;
@@ -37,6 +39,12 @@ namespace UXF.UI
 
         public void Populate(bool retry = true)
         {
+            if (Application.platform == RuntimePlatform.Android)
+            {
+                StartCoroutine(PopulatePackagedProfiles());
+                return;
+            }
+
             if (!Directory.Exists(Application.streamingAssetsPath))
             {
                 Utilities.UXFDebugLogWarning("StreamingAssets folder was moved or deleted! Creating a new one.");
@@ -49,27 +57,7 @@ namespace UXF.UI
 
             if (profileNames.Count > 0)
             {
-                if (PlayerPrefs.HasKey(profileKey))
-                {
-                    string profile = PlayerPrefs.GetString(profileKey);
-                    if (profileNames.Contains(profile))
-                    {
-                        int profileIdx = profileNames.IndexOf(profile);
-                        Tuple<int, IEnumerable<string>> data = new Tuple<int, IEnumerable<string>>(
-                            profileIdx, profileNames
-                        );
-
-                        dropdown.SetContents(data); // pass tuple
-                    }
-                    else
-                    {
-                        dropdown.SetContents(profileNames);
-                    }
-                }
-                else
-                {
-                    dropdown.SetContents(profileNames);
-                }
+                SetOptions(profileNames);
             }
             else
             {
@@ -82,6 +70,68 @@ namespace UXF.UI
                     if (retry) Populate(retry: false);
                 }
             }
+        }
+
+        IEnumerator PopulatePackagedProfiles()
+        {
+            string url = Application.streamingAssetsPath.TrimEnd('/') + "/" + PackagedProfilesIndex;
+            using (var request = UnityWebRequest.Get(url))
+            {
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    Utilities.UXFDebugLogErrorFormat("Cannot load the UXF profile index at {0}: {1}", url, request.error);
+                    yield break;
+                }
+
+                string pattern = uiController.settingsSearchPattern;
+                var profileNames = MatchPackagedProfiles(request.downloadHandler.text, pattern);
+                if (profileNames.Count == 0)
+                    Utilities.UXFDebugLogWarning($"No packaged experiment profiles match '{pattern}'.");
+                SetOptions(profileNames);
+            }
+        }
+
+        internal static List<string> MatchPackagedProfiles(string indexJson, string searchPattern)
+        {
+            var names = DeserializeProfileJson(indexJson) as List<object>;
+            if (names == null) return new List<string>();
+
+            return names.OfType<string>()
+                .Where(name => FileSystemName.MatchesSimpleExpression(searchPattern, name, ignoreCase: false))
+                .ToList();
+        }
+
+        internal static string GetPackagedProfileUrl(string streamingAssetsPath, string profileName)
+        {
+            return streamingAssetsPath.TrimEnd('/') + "/" + Uri.EscapeDataString(profileName);
+        }
+
+        internal static object DeserializeProfileJson(string text)
+        {
+            try
+            {
+                return MiniJSON.Json.Deserialize(text);
+            }
+            catch (OverflowException)
+            {
+                // MiniJSON can convert end-of-input or an invalid code point to a char.
+                return null;
+            }
+            catch (FormatException)
+            {
+                // Invalid Unicode escapes can fail before MiniJSON returns a result.
+                return null;
+            }
+        }
+
+        void SetOptions(List<string> profileNames)
+        {
+            int profileIdx = profileNames.IndexOf(PlayerPrefs.GetString(profileKey, string.Empty));
+            if (profileIdx < 0)
+                dropdown.SetContents(profileNames);
+            else
+                dropdown.SetContents(Tuple.Create(profileIdx, (IEnumerable<string>)profileNames));
         }
 
 
@@ -101,7 +151,7 @@ namespace UXF.UI
         void OnDestroy()
         {
             string current = (string) dropdown.GetContents();
-            PlayerPrefs.SetString(profileKey, current);
+            if (!string.IsNullOrEmpty(current)) PlayerPrefs.SetString(profileKey, current);
         }
 
     }

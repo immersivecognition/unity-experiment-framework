@@ -14,6 +14,7 @@
 - Windows file/save dialogs now use Win32 common-dialog APIs; folder selection uses Shell `IFileOpenDialog` on an STA thread. Removed the bundled `System.Windows.Forms` and Ookii dialog DLLs and the Windows-only `SFB.WindowWrapper` helper. Continue to call `SFB.StandaloneFileBrowser`.
 - Windows directory selection now defers the native picker until the UI click ends and rejects reentrant folder dialogs. The final selection/cancel path and standalone player backends still require validation.
 - Android FileSaver validation now uses app-private `PersistentDataPath` without requesting the legacy External (SDCard) permission. Updated WebGL string interop and Unity 6 platform/version checks.
+- Android's built-in UI can list and read packaged experiment settings from `Assets/StreamingAssets` through a build-generated profile index.
 
 ### Data and lifecycle
 

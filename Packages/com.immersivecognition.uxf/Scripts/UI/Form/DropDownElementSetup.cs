@@ -18,7 +18,7 @@ namespace UXF.UI
         /// </summary>
         void Awake()
         {
-            Func<object> get = () => { return content.options[content.value].text; };
+            Func<object> get = () => content.options.Count == 0 ? string.Empty : content.options[content.value].text;
             Action<object> set = (value) => {
                 if (value is IEnumerable<string> valueList)
                     UpdateOptions(valueList);
