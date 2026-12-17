@@ -51,7 +51,7 @@ The current development-editor Console import diagnostics were triaged through `
 | Windows x64 IL2CPP | Same plus native/managed plugin and stripping/AOT compatibility | Not built |
 | Web player, selected desktop browsers | Template loading, input, settings, Unicode interop, download/clipboard, fake HTTP/cloud, upload completion/errors | Interop bridge migrated to `UTF8ToString`; not built/run |
 | Web hosting variants | Actual selected compression/MIME/decompression behavior; HTTPS/CORS; CDN failure; page close with pending writes | Not exercised |
-| Android device / intended VR device | Packaged settings/CSV access, persistent output, lifecycle suspend/resume, selected input and no unnecessary permission dependency | Desktop filesystem assumptions found; not built/run |
+| Android device / intended VR device | Packaged settings/CSV access, persistent output, lifecycle suspend/resume, selected input and no unnecessary permission dependency | Built-in settings profiles use an index injected by the Android build and packaged reads. Six focused tests passed in Unity 6000.3.29f1 on Windows and in the file-based consumer. Android packaging, profile selection on a device and packaged CSV access still need platform validation (B07). |
 | macOS Intel/Apple Silicon | Native bundle architecture, dialog behavior, paths and local output | Bundle present; architecture/runtime unverified |
 | Linux x64 | Native dependency availability, file dialogs, path conversion and output | Native wrapper found; matching binary not found |
 | iOS if retained | AOT/stripping, supported handler/output/input paths and device lifecycle | Wiki claim only; no device validation |

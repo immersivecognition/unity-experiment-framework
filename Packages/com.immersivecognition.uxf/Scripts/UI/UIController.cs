@@ -209,10 +209,22 @@ namespace UXF.UI
 
         public void TryBeginSessionFromUI()
         {
-            if (uiStartRoutine == null) uiStartRoutine = StartCoroutine(TryBeginSessionFromUISequence());
+            if (uiStartRoutine != null) return;
+
+            string profileName = null;
+            if (settingsMode == SettingsMode.AcquireFromUI)
+            {
+                profileName = settingsElement.GetContents()?.ToString();
+                if (string.IsNullOrEmpty(profileName))
+                {
+                    settingsElement.DisplayFault();
+                    return;
+                }
+            }
+            uiStartRoutine = StartCoroutine(TryBeginSessionFromUISequence(profileName));
         }
 
-        IEnumerator TryBeginSessionFromUISequence()
+        IEnumerator TryBeginSessionFromUISequence(string profileName)
         {
             bool error = false;
 
@@ -221,10 +233,7 @@ namespace UXF.UI
             switch (settingsMode)
             {
                 case SettingsMode.AcquireFromUI:
-                    newExperimentName = settingsElement
-                        .GetContents()
-                        .ToString()
-                        .Replace(".json", "");
+                    newExperimentName = profileName.Replace(".json", "");
                     break;
                 case SettingsMode.DownloadFromURL:
                 case SettingsMode.Empty:
@@ -325,20 +334,41 @@ namespace UXF.UI
             switch (settingsMode)
             {
                 case SettingsMode.AcquireFromUI:
-                    string settingsPath = Path.Combine(Application.streamingAssetsPath, settingsElement.GetContents().ToString());
+                    string settingsPath;
                     string settingsText;
-                    try
+                    if (Application.platform == RuntimePlatform.Android)
                     {
-                        settingsText = File.ReadAllText(settingsPath);
+                        settingsPath = ExperimentProfileSelector.GetPackagedProfileUrl(
+                            Application.streamingAssetsPath, profileName);
+                        using (var request = UnityWebRequest.Get(settingsPath))
+                        {
+                            yield return request.SendWebRequest();
+                            if (request.result != UnityWebRequest.Result.Success)
+                            {
+                                Utilities.UXFDebugLogErrorFormat("Cannot load profile {0}: {1}", profileName, request.error);
+                                settingsElement.DisplayFault();
+                                error = true;
+                                break;
+                            }
+                            settingsText = request.downloadHandler.text;
+                        }
                     }
-                    catch (FileNotFoundException e)
+                    else
                     {
-                        Debug.LogException(e);
-                        settingsElement.DisplayFault();
-                        error = true;
-                        break;
+                        settingsPath = Path.Combine(Application.streamingAssetsPath, profileName);
+                        try
+                        {
+                            settingsText = File.ReadAllText(settingsPath);
+                        }
+                        catch (FileNotFoundException e)
+                        {
+                            Debug.LogException(e);
+                            settingsElement.DisplayFault();
+                            error = true;
+                            break;
+                        }
                     }
-                    Dictionary<string, object> deserializedJson = (Dictionary<string, object>)MiniJSON.Json.Deserialize(settingsText);
+                    var deserializedJson = ExperimentProfileSelector.DeserializeProfileJson(settingsText) as Dictionary<string, object>;
                     if (deserializedJson == null)
                     {
                         Utilities.UXFDebugLogErrorFormat("Cannot deserialize json file: {0}.", settingsPath);

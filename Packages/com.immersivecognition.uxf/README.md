@@ -48,6 +48,8 @@ Build validation is session-based: UI-free and manually started `Session` compon
 
 On Android, `FileSaver` must use `PersistentDataPath`. This is app-private storage and does not require Unity's legacy External (SDCard) permission. Validate any custom storage provider separately on the target device.
 
+For Android's **Acquire From UI** settings mode, place your profiles in the root of `Assets/StreamingAssets` before building. The build reserves `uxf/profile-index.json` within StreamingAssets for its generated filename index. The player shows profiles matching the UI's settings search pattern and reads the selected profile from the app package. Rebuild after changing the packaged profiles.
+
 Tracker tables are serialized through a worker queue when a trial ends; `Session.End()` waits for queued tracker writes before producing the session results table. Keep worker actions free of Unity API calls, and treat save completion/failure behavior as part of the data contract.
 
 Start with the checked-in [wiki](https://github.com/immersivecognition/unity-experiment-framework/wiki) and generated API reference in the repository. Use the examples as executable recipes and keep package edits separate from user-owned experiment scripts.
